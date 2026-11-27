@@ -140,6 +140,24 @@
     position:relative;
     z-index:5;
   }
+  /* Плашка «технические работы» (20.11.2026): под шапкой, во всю ширину. Показывается,
+     пока сторож на сервере видит, что сервис лежит (status.js). Цвета — те же, что у
+     «частично»: тревожно, но не красным — менеджер ничего не сломал. */
+  .svc-down{
+    display:flex;
+    align-items:flex-start;
+    gap:10px;
+    padding:10px 22px;
+    background:var(--amber-pale);
+    color:#5C3D00;
+    border-bottom:1px solid rgba(154,100,0,.22);
+    font-size:14px;
+    line-height:1.45;
+  }
+  .svc-down[hidden]{ display:none; }
+  .svc-down .svc-down-icon{ flex:0 0 auto; color:var(--amber); font-weight:700; }
+  .svc-down b{ font-weight:600; }
+  @media (max-width:520px){ .svc-down{ padding:9px 16px; font-size:13.5px; } }
   .brand{
     display:flex;
     align-items:center;
@@ -1405,6 +1423,12 @@
     </div>
   </header>
 
+  <!-- Плашка «технические работы»: заполняет svcBannerShow() по status.js сторожа. -->
+  <div class="svc-down" id="svc-down" role="status" aria-live="polite" hidden>
+    <span class="svc-down-icon" aria-hidden="true">!</span>
+    <span id="svc-down-text"></span>
+  </div>
+
   <main class="workspace">
 
     <!-- ЗОНА 1 — сам подбор -->
@@ -1535,6 +1559,7 @@
               <tr><td>по истории подборов</td><td>так подбирали раньше. Эксперт пару не смотрел, проверяйте</td></tr>
               <tr><td>эксперт и история</td><td>в ответе есть и те, и другие пары. Смотрите по каждому варианту</td></tr>
               <tr><td>по смыслу из каталога</td><td>система подобрала сама, сверив описания. Проверяйте</td></tr>
+              <tr><td>готовая пара и каталог</td><td>первой идёт готовая пара, её происхождение подписано на карточке. Ниже то, что система нашла по каталогу: эти варианты проверяйте</td></tr>
               <tr><td>подходит</td><td>закрывает основную задачу</td></tr>
               <tr><td>частично</td><td>закрывает часть задачи. Какую именно, написано в объяснении</td></tr>
             </table>
@@ -1595,7 +1620,7 @@
             для комментария. Отдельно, внизу справа, есть форма <b>«Обратная связь о сервисе»</b>
             для отзывов о сервисе целиком.</p>
             <p>Отзывы мы разбираем вручную. Пары, отмеченные «подходит», после проверки могут войти
-            в готовые: тогда такой же запрос получит ответ сразу, без поиска. Поэтому нажатие на верном
+            в готовые: тогда в ответе на такой же запрос она будет стоять первой. Поэтому нажатие на верном
             ответе так же полезно, как на неверном. Пары с отметкой «частично» в готовые не попадают:
             по ним мы смотрим, чего не хватает в описании продукта.</p>
             <p class="muted">Вердикт можно переключить. После нажатия появится «записали»; если написано
@@ -1608,11 +1633,15 @@
           <div class="body">
             <!-- Точного времени не приводим: в search_log оно не пишется. Замер 04.08 делался на
                  контуре Amvera, которого больше нет. Перемерить по запускам n8n на сервере. -->
-            <p>Обычный ответ приходит <b>меньше чем за минуту</b>: система читает до двадцати карточек
-            и только потом отвечает. Если пара есть в готовых, ответ приходит сразу.</p>
+            <p>Обычный ответ приходит <b>меньше чем за минуту</b>, чаще за 10–25 секунд: система читает
+            до двадцати карточек и только потом отвечает. Если пара есть в готовых, система всё равно
+            ищет по каталогу, чтобы показать и другие варианты, поэтому ждать примерно столько же.</p>
             <p>Короткие сбои сервис повторяет сам. Если всё же появилось «Сервис сейчас не ответил»,
             <b>отправьте запрос ещё раз через минуту</b>. Если такое повторяется часто, напишите об этом
             в форме отзыва.</p>
+            <p>Если под шапкой жёлтая плашка <b>«Временно проходят технические работы»</b>, сервис
+            сейчас не работает. Мы об этом уже знаем, писать не нужно. Плашка исчезнет сама, когда
+            сервис заработает.</p>
           </div>
         </details>
 
@@ -1696,6 +1725,8 @@
 const WEBHOOK_URL       = 'https://n8n.89-125-212-171.sslip.io/webhook/match';
 const FEEDBACK_URL      = 'https://n8n.89-125-212-171.sslip.io/webhook/feedback';
 const PILOT_FEEDBACK_URL= 'https://n8n.89-125-212-171.sslip.io/webhook/pilot-feedback';
+// Состояние сервиса для плашки «технические работы» — пишет сторож (код/watchdog.py).
+const STATUS_URL        = 'https://podbor.89-125-212-171.sslip.io/status.js';
 
 // product_id для отзыва «ни один вариант не подошёл»: строки такого вида
 // не относятся к конкретной карточке и не попадают в mapping_gold (там только accepted).
@@ -2555,6 +2586,7 @@ async function ask(text, label){
   } catch(err){
     removeTyping(typing);
     addBotText(failText(err), true);
+    svcStatusCheck();
     // Повтор одним нажатием: текст — обратно в поле, уточнение — в силе
     if (!input.value.trim()) { input.value = text; input.dispatchEvent(new Event('input')); }
     if (prev) { clar = prev; clarHintAdd(); }
@@ -2883,6 +2915,75 @@ svcForm.addEventListener('submit', async (e) => {
 });
 
 svcUpdateCtx();
+
+// ---------- плашка «технические работы» ----------
+// Сторож на сервере раз в 5 минут проверяет сервис и пишет итог в status.js рядом с
+// фронтом. Страница читает его при открытии, раз в минуту и после сбоя запроса. Файл —
+// скрипт, а не JSON: страница на GitHub Pages тоже может его прочитать, CORS не нужен.
+// Решение — в svcDecide (проверяется код/test_front_status.js):
+//   • сторож пишет «лежит» — плашка видна; «жив» — скрыта;
+//   • файлу больше 20 минут — сторож сам не работает, его словам не верим, плашки нет;
+//   • файл не загрузился дважды подряд, а раньше в этом браузере загружался — лежит
+//     весь сервер вместе со сторожем (менеджер на GitHub Pages), плашка видна. Если
+//     файл не загружался никогда (ещё не выложен, сеть режет адрес) — молчим.
+const STATUS_EVERY_MS = 60 * 1000;
+const STATUS_RETRY_MS = 15 * 1000;
+const STATUS_STALE_MS = 20 * 60 * 1000;
+const STATUS_TIMEOUT_MS = 15 * 1000;
+const STATUS_SEEN_KEY = 'svc_status_seen';
+let statusFails = 0, statusBusy = false;
+
+function svcDecide(loaded, st, nowMs, seen, fails){ if (!loaded) return { show: !!seen && fails >= 2, since: null }; if (!st || typeof st !== 'object' || !st.checked) return { show: false, since: null }; const age = nowMs - Date.parse(st.checked); if (!(age >= -5 * 60 * 1000 && age <= STATUS_STALE_MS)) return { show: false, since: null }; return { show: st.down === true, since: st.down === true ? (st.since || null) : null }; }
+
+// «с 14:05» сегодня, «с 19.11 14:05» — если началось раньше.
+function svcSinceText(iso, nowMs){ const t = Date.parse(iso || ''); if (!isFinite(t)) return ''; const d = new Date(t), n = new Date(nowMs); const hm = d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }); if (d.toDateString() === n.toDateString()) return ' с ' + hm; return ' с ' + d.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' }) + ' ' + hm; }
+
+function svcBannerShow(d){
+  const box = document.getElementById('svc-down');
+  if (!d.show) { box.hidden = true; return; }
+  const txt = document.getElementById('svc-down-text');
+  txt.replaceChildren(
+    el('b', null, 'Временно проходят технические работы' + svcSinceText(d.since, Date.now()) + '.'),
+    document.createTextNode(' Подбор может не отвечать. Мы уже знаем и чиним — '
+      + 'попробуйте через несколько минут. Плашка исчезнет сама, когда сервис заработает.'));
+  box.hidden = false;
+}
+
+// Один раз загрузить status.js. Ответ скрипт отдаёт вызовом window.svcStatus(...).
+function svcStatusLoad(){
+  return new Promise(resolve => {
+    let got = null, done = false;
+    const sc = document.createElement('script');
+    const finish = ok => { if (done) return; done = true; clearTimeout(timer); sc.remove(); resolve({ ok, st: got }); };
+    const timer = setTimeout(() => finish(false), STATUS_TIMEOUT_MS);
+    window.svcStatus = s => { got = s; };
+    sc.async = true;
+    sc.src = STATUS_URL + '?t=' + Date.now();
+    sc.onload = () => finish(true);
+    sc.onerror = () => finish(false);
+    document.head.appendChild(sc);
+  });
+}
+
+async function svcStatusCheck(){
+  if (statusBusy) return;
+  statusBusy = true;
+  try {
+    const r = await svcStatusLoad();
+    if (r.ok) { statusFails = 0; if (r.st) lsSet(STATUS_SEEN_KEY, '1'); }
+    else statusFails++;
+    svcBannerShow(svcDecide(r.ok, r.st, Date.now(), lsGet(STATUS_SEEN_KEY) === '1', statusFails));
+    // Первая неудача может быть случайной — переспросить быстро, а не через минуту.
+    if (!r.ok && statusFails === 1) setTimeout(svcStatusCheck, STATUS_RETRY_MS);
+  } finally {
+    statusBusy = false;
+  }
+}
+
+svcStatusCheck();
+setInterval(svcStatusCheck, STATUS_EVERY_MS);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) svcStatusCheck(); });
+
 // Приветствие переехало в витрину пустого экрана (.hero) — отдельный
 // пузырь в ленте больше не нужен.
 </script>
