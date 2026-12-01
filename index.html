@@ -1097,11 +1097,6 @@
     background:#FEF6F5;
     border-color:rgba(179,38,30,.55);
   }
-  .fb-btn.on-mid{
-    color:var(--partial);
-    background:var(--partial-bg);
-    border-color:rgba(154,100,0,.45);
-  }
   .fb-note{
     font-size:11px;
     letter-spacing:.02em;
@@ -1295,7 +1290,6 @@
   .recent-item:active:not(:disabled){ transform:none; }
   .fb-btn.on-yes{ background:var(--strong-bg); }
   .fb-btn.on-no{ background:#FEF6F5; }
-  .fb-btn.on-mid{ background:var(--partial-bg); }
   .rate-btn[aria-pressed="true"]:hover{ background:var(--navy); color:#FFFFFF; }
   button:disabled{
     opacity:.4;
@@ -1507,12 +1501,14 @@
             <ul>
               <li>Прогоните <b>5–10 своих реальных запросов</b>, с которыми к вам приходили
               заказчики. Придуманные примеры почти бесполезны: они не показывают дыр.</li>
-              <li>По каждому варианту нажмите <b>подходит</b>, <b>частично</b> или <b>не то</b>,
+              <li>По каждому варианту нажмите <b>подходит</b> или <b>не то</b>,
               в том числе когда ответ верный. Без нажатия правильный ответ никак не
               отличается от случайного.</li>
-              <li>Если продукт закрывает задачу не целиком, нажмите <b>частично</b> и одной фразой
-              напишите, чего не хватает. «Подходит» в таком случае не ставьте: из этих отметок
-              собираются готовые ответы, и частичная замена выдавалась бы за полную.</li>
+              <li>Кнопка — ваша оценка: годится ли вариант для вашего запроса. С пометкой сервиса
+              «подходит» или «частично» соглашаться не нужно: если продукт закрывает задачу
+              не целиком, но его можно предлагать с оговорками из объяснения, ставьте «подходит».</li>
+              <li>После «не то» откроется поле «что не так?». Писать необязательно, но одна фраза
+              сильно помогает: по ней мы находим, где ошиблись сервис или каталог.</li>
               <li>Если не нашлось ничего, нажмите <b>«Подсказать, что искали»</b> и впишите, какой
               продукт вы ждали. Это самый ценный отзыв: он показывает, чего не хватает в каталоге.</li>
               <li>Что мешает или раздражает, напишите своими словами в форму
@@ -1614,15 +1610,15 @@
         <details>
           <summary>Где какие кнопки отзыва</summary>
           <div class="body">
-            <p>Под каждым вариантом стоят <b>подходит</b>, <b>частично</b> и <b>не то</b>. «Частично»
-            раскрывает поле: напишите, чего не хватает, без текста такой отзыв не отправится.
+            <p>Под каждым вариантом стоят <b>подходит</b> и <b>не то</b>. «Не то» записывается сразу
+            и раскрывает поле «что не так?» — его можно оставить пустым.
             Под всем списком есть <b>«Ничего не подошло»</b> и <b>«Подсказать, что искали»</b> с полем
             для комментария. Отдельно, внизу справа, есть форма <b>«Обратная связь о сервисе»</b>
             для отзывов о сервисе целиком.</p>
             <p>Отзывы мы разбираем вручную. Пары, отмеченные «подходит», после проверки могут войти
-            в готовые: тогда в ответе на такой же запрос она будет стоять первой. Поэтому нажатие на верном
-            ответе так же полезно, как на неверном. Пары с отметкой «частично» в готовые не попадают:
-            по ним мы смотрим, чего не хватает в описании продукта.</p>
+            в готовые: тогда в ответе на такой же запрос пара будет стоять первой. Поэтому нажатие на верном
+            ответе так же полезно, как на неверном. В готовые идут только варианты, которые сервис сам
+            пометил «подходит»: частичная замена не выдаётся за полную, даже если её отметили.</p>
             <p class="muted">Вердикт можно переключить. После нажатия появится «записали»; если написано
             «не отправилось», нажмите ещё раз.</p>
           </div>
@@ -1910,11 +1906,16 @@ function withQueryContext(ctx, comment){
   return parts.length ? parts.join(' | ') : null;
 }
 
-// Три кнопки под карточкой: голос уходит сразу, вердикт можно переключить.
-// «частично» сначала раскрывает поле «чего не хватает» и уходит только с текстом:
-// без него частичный отзыв ничего не говорит — ради текста кнопка и заведена.
-// Частичную пару нельзя отмечать как «подходит»: из accepted досевается быстрый
-// путь, и частичная замена выдавалась бы там за полную.
+// Две кнопки под карточкой: голос уходит сразу, вердикт можно переключить.
+// «не то» сразу записывает голос и раскрывает необязательное поле «что не так?»:
+// одного клика достаточно, а текст помогает разобрать жалобу. Текст уходит второй
+// строкой с тем же вердиктом; метрики берут последнюю строку по
+// (request_id, product_id), так что голос не двоится.
+// Кнопка «частично» убрана 01.12.2026: сервис сам показывает, что продукт закрывает
+// и чего нет, а кнопка повторяла этот вопрос и путала менеджеров (за два месяца —
+// 4 нажатия, все от одного человека). Частичная замена не попадёт в готовые пары и
+// без неё: отбор кандидатов в mapping_gold (код/metrics_pilot.sql, запрос 7) не
+// считает «подходит» на карточках, которые сервис сам пометил «частично».
 function cardFeedback(ctx, m){
   const box = el('div');
   const row = el('div', 'fb');
@@ -1922,16 +1923,15 @@ function cardFeedback(ctx, m){
 
   const BTN = {
     accepted: el('button', 'fb-btn', 'подходит'),
-    partial:  el('button', 'fb-btn', 'частично'),
     rejected: el('button', 'fb-btn', 'не то')
   };
-  const ON = { accepted: 'on-yes', partial: 'on-mid', rejected: 'on-no' };
+  const ON = { accepted: 'on-yes', rejected: 'on-no' };
   const buttons = Object.values(BTN);
   buttons.forEach(b => { b.type = 'button'; b.setAttribute('aria-pressed', 'false'); });
-  BTN.partial.setAttribute('aria-expanded', 'false');
+  BTN.rejected.setAttribute('aria-expanded', 'false');
   const note = el('span', 'fb-note');
 
-  let current = null, busy = false, form = null, partialText = '';
+  let current = null, busy = false, form = null, rejectText = '';
 
   function paint(){
     for (const v in BTN){
@@ -1956,7 +1956,7 @@ function cardFeedback(ctx, m){
       });
       current = verdict;
       paint();
-      note.textContent = 'записали';
+      note.textContent = comment ? 'записали, спасибо' : 'записали';
       return true;
     }catch(err){
       note.className = 'fb-note err';
@@ -1972,38 +1972,34 @@ function cardFeedback(ctx, m){
     if (!form) return;
     form.remove();
     form = null;
-    BTN.partial.setAttribute('aria-expanded', 'false');
+    BTN.rejected.setAttribute('aria-expanded', 'false');
   }
 
-  // Повторное нажатие на «частично» после отправки снова открывает поле
+  // Поле после «не то». Повторное нажатие на «не то» снова открывает его
   // с прежним текстом — чтобы дописать или поправить.
   function openForm(){
     const wrap = el('div', 'fb-form');
     const ta = el('textarea');
     ta.rows = 2;
     ta.maxLength = 1000;
-    ta.placeholder = 'Чего не хватает? Например: нет интеграции с Active Directory';
-    ta.value = partialText;
+    ta.placeholder = 'Что не так? Необязательно. Например: это защита веб-приложений, а нужен межсетевой экран';
+    ta.value = rejectText;
     const send = el('button', 'fb-send', 'Отправить');
     send.type = 'button';
     wrap.append(ta, send);
     box.appendChild(wrap);
     form = wrap;
-    BTN.partial.setAttribute('aria-expanded', 'true');
+    BTN.rejected.setAttribute('aria-expanded', 'true');
     ta.focus();
 
     send.addEventListener('click', async () => {
       const text = ta.value.trim();
-      if (!text){
-        note.className = 'fb-note err';
-        note.textContent = 'напишите, чего не хватает — без этого «частично» не отправится';
-        ta.focus();
-        return;
-      }
+      // Голос «не то» уже записан; пустое поле — просто закрыть.
+      if (!text || text === rejectText){ closeForm(); return; }
       send.disabled = true;
       send.textContent = '…';
-      if (await vote('partial', text)){
-        partialText = text;
+      if (await vote('rejected', text)){
+        rejectText = text;
         closeForm();
       }else{
         send.disabled = false;
@@ -2012,19 +2008,21 @@ function cardFeedback(ctx, m){
     });
   }
 
-  BTN.partial.addEventListener('click', () => {
+  BTN.accepted.addEventListener('click', () => {
     if (busy) return;
-    if (form) closeForm(); else openForm();
+    closeForm();
+    if (current !== 'accepted') vote('accepted', null);
   });
-  for (const v of ['accepted', 'rejected']){
-    BTN[v].addEventListener('click', () => {
-      if (busy) return;
-      closeForm();
-      if (current !== v) vote(v, null);
-    });
-  }
+  BTN.rejected.addEventListener('click', async () => {
+    if (busy) return;
+    if (current === 'rejected'){
+      if (form) closeForm(); else openForm();
+      return;
+    }
+    if (await vote('rejected', null)) openForm();
+  });
 
-  row.append(BTN.accepted, BTN.partial, BTN.rejected, note);
+  row.append(BTN.accepted, BTN.rejected, note);
   box.appendChild(row);
   return box;
 }
