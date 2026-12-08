@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Подбор аналогов</title>
+<title>Подбор ПО</title>
 <meta name="theme-color" content="#1E2849">
 <style>
   /* ==========================================================
@@ -1397,8 +1397,8 @@
       </svg>
       <span class="brand-divider" aria-hidden="true"></span>
       <div>
-        <div class="eyebrow">Каталог · подбор аналогов</div>
-        <h1>Подбор аналогов</h1>
+        <div class="eyebrow">Каталог · ИТ и ИБ</div>
+        <h1>Подбор ПО</h1>
       </div>
     </div>
     <nav class="tabs" id="tabs" role="tablist" aria-label="Разделы">
@@ -1426,7 +1426,7 @@
   <main class="workspace">
 
     <!-- ЗОНА 1 — сам подбор -->
-    <section class="zone-chat" aria-label="Подбор аналогов">
+    <section class="zone-chat" aria-label="Подбор ПО">
       <div class="chat-inner is-empty">
         <!-- Пока идёт диалог: вернуться на стартовый экран и открыть прошлые ответы -->
         <div class="chat-tools">
@@ -1454,9 +1454,9 @@
               <path d="M20 20l-4.7-4.7"/>
             </svg>
           </div>
-          <h2 class="hero-title">Аналог иностранного ПО — из нашего портфеля</h2>
-          <p class="hero-sub">Назовите продукт или опишите задачу. В ответ — несколько российских
-          аналогов с обоснованием, разбором по функциям и ссылками на реестр.</p>
+          <h2 class="hero-title">ПО из нашего портфеля — по задаче или на замену</h2>
+          <p class="hero-sub">Назовите продукт, который нужно заменить, или опишите задачу. В ответ — несколько
+          продуктов с обоснованием, разбором по функциям и ссылками на реестр.</p>
           <div class="hero-chips">
             <button class="chip" type="button" data-q="нужен аналог Adobe Photoshop">Adobe&nbsp;Photoshop</button>
             <button class="chip" type="button" data-q="клиент просит замену Miro, работа на онлайн-доске командой">замена&nbsp;Miro</button>
@@ -1482,12 +1482,13 @@
     <div class="side">
 
       <!-- ЗОНА 2 — инструкция. Текст соответствует Части 1 документа
-           «Подбор аналогов: как пользоваться сервисом» (версия 09.11.2026):
+           «Подбор ПО: как пользоваться сервисом» (версия 07.12.2026):
            правя одно, правь и второе, иначе менеджер и руководитель читают
            разные версии одних и тех же правил. -->
       <section class="zone-guide guide" aria-label="Как пользоваться">
         <h2 class="panel-title">Как пользоваться</h2>
-        <p class="lede">Сервис подбирает российские аналоги иностранного ПО <b>из нашего портфеля</b>.
+        <p class="lede">Сервис подбирает ПО <b>из нашего портфеля</b> по задаче или по продукту, который нужно заменить, —
+        по направлениям ИТ и ИБ. Оборудование сервис не подбирает: для подбора железа нужно создать заявку на пресейл в CRM.
         Это черновик-помощник: решение остаётся за вами. Сейчас идёт тестирование, что от вас нужно,
         написано первым пунктом.</p>
 
@@ -2575,7 +2576,12 @@ async function ask(text, label){
       addBotText(question);
       clar = { root, query, question };
       clarHintAdd();
+    } else if (data.status === 'out_of_scope') {
+      // P39: оборудование сервис не подбирает — текст с сервера, без режима уточнения (следующий запрос — новый)
+      addBotText(data.question || 'Для подбора железа нужно создать заявку на пресейл в CRM.');
     } else if (data.results) {
+      // Смешанный запрос (ПО и оборудование): подбор по ПО, про оборудование — пометка с сервера
+      if (data.notice) addBotText(data.notice);
       renderResults(data, query, root);
       historySave(root, query, data);
     } else {
