@@ -3524,6 +3524,14 @@ whoCancel.addEventListener('click', () => { whoPending = false; whoDialog.close(
 // открылось без нажатия пользователя (а при первом заходе так и есть), отмену
 // не спрашивает и закрывает сразу — поэтому ещё и открываем обратно.
 whoDialog.addEventListener('cancel', (e) => { if (!who.name) e.preventDefault(); });
+// Смена имени: клик по затемнению — как «Отмена» (пока имени нет, окно не закрывается).
+whoDialog.addEventListener('click', (e) => {
+  if (e.target !== whoDialog || !who.name) return;
+  const r = whoDialog.getBoundingClientRect();
+  if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) return;
+  whoPending = false;
+  whoDialog.close();
+});
 whoDialog.addEventListener('close', () => {
   if (who.name) return;
   whoDialog.showModal();
@@ -3557,7 +3565,13 @@ const fbBtn = document.getElementById('fb-btn');
 const panels = { guide: document.getElementById('guide-panel'), fb: document.getElementById('fb-panel') };
 let panelReturn = null;
 
+// Панель открывают обработчики click; тот же click затем всплывает до document и закрыл бы
+// её как «клик вне панели». Флаг живёт до конца текущего события.
+let panelOpening = false;
+
 function panelOpen(name, from){
+  panelOpening = true;
+  setTimeout(() => { panelOpening = false; });
   for (const k in panels) if (k !== name) panelClose(k, false);
   const p = panels[name];
   if (p.hidden) panelReturn = from || document.activeElement;
@@ -3582,6 +3596,16 @@ for (const k in panels){
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape' || tour.open || whoDialog.open || !histPop.hidden) return;
   for (const k in panels) if (!panels[k].hidden){ e.preventDefault(); panelClose(k); return; }
+});
+// Клик вне панели закрывает её (заказчик, 09.12) — как крестик, но фокус остаётся там, куда
+// нажали. Текст отзыва не теряется: он в черновике. composedPath, а не contains: элемент под
+// курсором мог уже перерисоваться. Пока открыт тур или окно имени — не трогаем.
+document.addEventListener('click', (e) => {
+  if (panelOpening || tour.open || whoDialog.open) return;
+  const path = e.composedPath();
+  for (const k in panels){
+    if (!panels[k].hidden && !path.includes(panels[k])) panelClose(k, false);
+  }
 });
 
 fbBtn.addEventListener('click', () => {
@@ -3888,6 +3912,15 @@ tourMore.addEventListener('click', () => {
 });
 document.getElementById('tour-name-form').addEventListener('submit', (e) => { e.preventDefault(); tourFinish(); });
 tour.addEventListener('cancel', (e) => { e.preventDefault(); tourSkipTo(); });
+// Клик по затемнению вокруг карточек — как «Пропустить» (заказчик, 09.12). На шаге имени без
+// имени закрыть нельзя: просто возвращаем курсор в поле, без сообщения об ошибке.
+tour.addEventListener('click', (e) => {
+  if (e.target !== tour) return;
+  const r = tour.getBoundingClientRect();
+  if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) return;
+  if (tourStepIs('name') && !who.name){ tourName.focus(); return; }
+  tourSkipTo();
+});
 // Chrome закрывает окно по Esc и без cancel, если оно открылось само. Без имени — обратно.
 tour.addEventListener('close', () => {
   if (who.name) return;
