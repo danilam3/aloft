@@ -193,6 +193,7 @@
     line-height:1.1;
     color:#FFFFFF;
   }
+  .title-row{ display:flex; align-items:center; gap:12px; }
   .stage{
     font-size:11px;
     letter-spacing:.02em;
@@ -1813,11 +1814,14 @@
       <span class="brand-divider" aria-hidden="true"></span>
       <div>
         <div class="eyebrow">Каталог · ИТ и ИБ</div>
-        <h1>Подбор ПО</h1>
+        <!-- Плашка стадии — в одной строке с названием, сразу после него (заказчик, 09.12) -->
+        <div class="title-row">
+          <h1>Подбор ПО</h1>
+          <span class="stage">пилот · сбор обратной связи</span>
+        </div>
       </div>
     </div>
     <div class="header-end">
-      <span class="stage">пилот · сбор обратной связи</span>
       <!-- B-70, B-71 (09.12): инструкция и отзыв — по кнопкам, а не колонкой справа -->
       <nav class="head-actions" aria-label="Помощь и отзыв">
         <button class="head-btn" id="help-btn" type="button" aria-haspopup="dialog">
